@@ -1,0 +1,238 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House viewer</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #dfe6ea; font: 14px system-ui, sans-serif; }
+  #ui { position: absolute; top: 10px; left: 10px; background: #fffe; padding: 10px 12px; border-radius: 6px;
+        box-shadow: 0 1px 4px #0003; user-select: none; }
+  #ui label { display: block; margin: 3px 0; cursor: pointer; }
+  #ui input[type=range] { width: 180px; }
+  #ui button { margin-top: 6px; width: 100%; }
+  #ui .hint { color: #666; font-size: 12px; margin-top: 6px; max-width: 190px; }
+  #menu { display: none; }
+  #joy { display: none; position: absolute; left: 24px; bottom: 24px; width: 120px; height: 120px; border-radius: 50%;
+         background: #0002; border: 2px solid #fff8; touch-action: none; }
+  #knob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%; background: #fffc; }
+  body.touchwalk #joy { display: block; }
+  @media (max-width: 600px) {
+    #menu { display: block; width: auto; margin: 0; }
+    #ui:not(.open) #panel { display: none; }
+  }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; color: #555; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="loading">Loading…</div>
+<div id="ui">
+  <button id="menu">☰ Menu</button>
+  <div id="panel">
+  <div id="layers"></div>
+  <hr>
+  <label>Cut above <b id="cutv"></b><br><input id="cut" type="range" min="-3" max="7" step="0.05" value="7"></label>
+  <button id="walk">Walk (WASD, mouse, Esc)</button>
+  <div class="hint" id="hint">Orbit: left drag · Pan: right drag · Zoom: wheel · Double-click: orbit around that point</div>
+  </div>
+</div>
+<div id="joy"><div id="knob"></div></div>
+<script type="module">
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { PointerLockControls } from "three/addons/controls/PointerLockControls.js";
+
+const LAYERS = __LAYERS__;
+const GLB = "__GLB__";
+const FLOOR = 0.6, EYE = 1.6;  // finished floor level of the ground floor, eye height above it
+const TOUCH = matchMedia("(pointer: coarse)").matches;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(window.devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.localClippingEnabled = true;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfe6ea);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(30, 50, 20);
+scene.add(sun);
+
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 500);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+const walk = new PointerLockControls(camera, document.body);
+
+const cut = new THREE.Plane(new THREE.Vector3(0, -1, 0), 7);
+const groups = Object.fromEntries(LAYERS.map(l => [l, new THREE.Group()]));
+Object.values(groups).forEach(g => scene.add(g));
+
+const bytes = Uint8Array.from(atob(GLB), c => c.charCodeAt(0));
+new GLTFLoader().parse(bytes.buffer, "", gltf => {
+  const meshes = [];
+  gltf.scene.traverse(o => { if (o.isMesh) meshes.push(o); });
+  for (const m of meshes) {
+    m.material.clippingPlanes = [cut];
+    m.material.side = THREE.DoubleSide;
+    const layer = m.userData.layer;
+    if (layer !== "Furniture" && layer !== "Terrain") {
+      const edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 25),
+        new THREE.LineBasicMaterial({ color: 0x333333, clippingPlanes: [cut] }));
+      m.add(edges);
+    }
+    groups[layer].add(m);
+  }
+  const box = new THREE.Box3().setFromObject(groups["Walls & floors"]);
+  const c = box.getCenter(new THREE.Vector3());
+  orbit.target.copy(c);
+  camera.position.set(c.x + 18, c.y + 22, c.z + 22);
+  orbit.update();
+  document.getElementById("loading").remove();
+});
+
+const layersDiv = document.getElementById("layers");
+for (const l of LAYERS) {
+  const lab = document.createElement("label");
+  lab.innerHTML = `<input type="checkbox" checked> ${l}`;
+  lab.firstChild.onchange = e => { groups[l].visible = e.target.checked; };
+  layersDiv.appendChild(lab);
+}
+
+const cutInput = document.getElementById("cut"), cutv = document.getElementById("cutv");
+const setCut = () => {
+  cut.constant = +cutInput.value;
+  cutv.textContent = +cutInput.value >= 7 ? "off" : `${(+cutInput.value - FLOOR).toFixed(2)} m above floor`;
+};
+cutInput.oninput = setCut;
+setCut();
+
+const ui = document.getElementById("ui");
+document.getElementById("menu").onclick = () => ui.classList.toggle("open");
+
+// Double-click, or double-tap on a phone: orbit around the clicked point.
+const ray = new THREE.Raycaster();
+const recentre = (x, y) => {
+  ray.setFromCamera(new THREE.Vector2(x / innerWidth * 2 - 1, -y / innerHeight * 2 + 1), camera);
+  const hit = ray.intersectObjects(Object.values(groups).filter(g => g.visible), true)
+    .find(h => h.object.isMesh && cut.distanceToPoint(h.point) >= 0);
+  if (hit) { orbit.target.copy(hit.point); orbit.update(); }
+};
+renderer.domElement.addEventListener("dblclick", e => recentre(e.clientX, e.clientY));
+let lastTap = null;
+renderer.domElement.addEventListener("pointerup", e => {
+  if (e.pointerType !== "touch" || touchWalk) return;
+  const now = performance.now();
+  if (lastTap && now - lastTap.t < 350 && Math.hypot(e.clientX - lastTap.x, e.clientY - lastTap.y) < 30) {
+    recentre(e.clientX, e.clientY);
+    lastTap = null;
+  } else lastTap = { t: now, x: e.clientX, y: e.clientY };
+});
+
+// Walk mode: eye height above the ground floor, no collisions.
+const keys = {};
+addEventListener("keydown", e => { keys[e.code] = true; });
+addEventListener("keyup", e => { keys[e.code] = false; });
+const walkButton = document.getElementById("walk");
+let touchWalk = false;
+document.getElementById("walk").onclick = () => {
+  if (touchWalk) { endTouchWalk(); return; }
+  const t = orbit.target;
+  camera.position.set(t.x, FLOOR + EYE, t.z);
+  if (TOUCH) startTouchWalk(); else walk.lock();
+};
+walk.addEventListener("lock", () => { orbit.enabled = false; });
+walk.addEventListener("unlock", () => {
+  const dir = camera.getWorldDirection(new THREE.Vector3());
+  orbit.target.copy(camera.position).addScaledVector(dir, 2);
+  orbit.enabled = true;
+});
+
+// Touch walk: drag to look around, joystick to move, at the same eye height.
+if (TOUCH) {
+  walkButton.textContent = "Walk (joystick, drag to look)";
+  document.getElementById("hint").textContent =
+    "Orbit: drag · Pan: two-finger drag · Zoom: pinch · Double-tap: orbit around that point";
+}
+const look = new THREE.Euler(0, 0, 0, "YXZ");
+const stick = { x: 0, y: 0 };
+let lookFrom = null;
+function startTouchWalk() {
+  touchWalk = true;
+  orbit.enabled = false;
+  look.setFromQuaternion(camera.quaternion);
+  look.x = 0;  // the orbit view looks down; start walking with a level gaze
+  camera.quaternion.setFromEuler(look);
+  walkButton.textContent = "Stop walking";
+  document.body.classList.add("touchwalk");
+  ui.classList.remove("open");
+}
+function endTouchWalk() {
+  touchWalk = false;
+  walkButton.textContent = "Walk (joystick, drag to look)";
+  document.body.classList.remove("touchwalk");
+  const dir = camera.getWorldDirection(new THREE.Vector3());
+  orbit.target.copy(camera.position).addScaledVector(dir, 2);
+  orbit.enabled = true;
+}
+renderer.domElement.addEventListener("pointerdown", e => {
+  if (touchWalk && !lookFrom) lookFrom = { id: e.pointerId, x: e.clientX, y: e.clientY };
+});
+renderer.domElement.addEventListener("pointermove", e => {
+  if (!touchWalk || !lookFrom || e.pointerId !== lookFrom.id) return;
+  look.y += (e.clientX - lookFrom.x) * 0.005;
+  look.x = Math.max(-1.5, Math.min(1.5, look.x + (e.clientY - lookFrom.y) * 0.005));
+  camera.quaternion.setFromEuler(look);
+  lookFrom.x = e.clientX; lookFrom.y = e.clientY;
+});
+const dropLook = e => { if (lookFrom && e.pointerId === lookFrom.id) lookFrom = null; };
+renderer.domElement.addEventListener("pointerup", dropLook);
+renderer.domElement.addEventListener("pointercancel", dropLook);
+
+const joy = document.getElementById("joy"), knob = document.getElementById("knob");
+const JOY_R = 45;  // px the knob travels from the centre
+const moveStick = e => {
+  const r = joy.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+  const d = Math.hypot(dx, dy);
+  if (d > JOY_R) { dx *= JOY_R / d; dy *= JOY_R / d; }
+  stick.x = dx / JOY_R; stick.y = -dy / JOY_R;
+  knob.style.transform = `translate(${dx}px, ${dy}px)`;
+};
+const releaseStick = () => { stick.x = stick.y = 0; knob.style.transform = ""; };
+joy.addEventListener("pointerdown", e => { joy.setPointerCapture(e.pointerId); moveStick(e); });
+joy.addEventListener("pointermove", e => { if (joy.hasPointerCapture(e.pointerId)) moveStick(e); });
+joy.addEventListener("pointerup", releaseStick);
+joy.addEventListener("pointercancel", releaseStick);
+
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = clock.getDelta();
+  if (walk.isLocked) {
+    const v = (keys.ShiftLeft ? 4 : 1.5) * dt;
+    walk.moveForward(((keys.KeyW ? 1 : 0) - (keys.KeyS ? 1 : 0)) * v);
+    walk.moveRight(((keys.KeyD ? 1 : 0) - (keys.KeyA ? 1 : 0)) * v);
+  } else if (touchWalk) {
+    // Full stick runs at the desktop's Shift speed.
+    const v = 4 * dt, fwd = camera.getWorldDirection(new THREE.Vector3()).setY(0).normalize();
+    const right = new THREE.Vector3().crossVectors(fwd, camera.up);
+    camera.position.addScaledVector(fwd, stick.y * v).addScaledVector(right, stick.x * v);
+  } else orbit.update();
+  renderer.render(scene, camera);
+});
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
