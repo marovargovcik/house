@@ -32,19 +32,24 @@ house is in [`wishes.txt`](./wishes.txt). Coordinates are in the plot frame from
 ## House
 
 - An L, 7 m wide, long arm 17 m, short arm 12.5 m; footprint 158 m².
-- Corners: (40.7, 51.7), (56.4, 45.1), (53.7, 38.6), (44.5, 42.5),
-  (42.3, 37.5), (35.9, 40.2). The long arm runs along the north-east line, the
+- Corners: (41.6, 51.3), (57.2, 44.7), (54.5, 38.2), (45.3, 42.1),
+  (43.2, 37.1), (36.7, 39.8). The long arm runs along the north-east line, the
   short arm runs south-south-west from its west end, the inside corner faces
   south-east.
-- 2.5 m from the north-east line, 4.7 m from the east line, 5.5 m from the
-  west line, 2.9 m from the nearest tree (point 61).
+- 2.5 m from the north-east line, 3.8 m from the east line, 5.5 m from the
+  west line, 3.6 m from the nearest tree (point 61).
 - Level 0 under the short arm only: garage, tech room and laundry, storage,
   entrance and stairs. The living floor covers the whole L.
-- The ground under it falls from 273.9 (east end) to 272.1 (west).
-- Living floor 274.15, a step above the south-east garden. Level 0 floor
-  271.15, dug in about 1.2 m at its west wall, so the driveway climbs only
-  about 3 m from the road (≈268.1) over about 30 m, ≈12% after a 5 m flat
-  apron at the garage door. A higher garage would mean ≈15–17%.
+- The ground under it falls from 274.0 (east end) to 272.3 (west).
+- Living floor 274.35, 0.3 m above the highest ground under the house, so no
+  wall of it is in the soil. Level 0 floor 271.35, dug in about 1.1 m at its
+  west wall, so the driveway climbs only about 3.2 m from the road (≈268.1)
+  over about 30 m, ≈13% after a 5 m flat apron at the garage door. A higher
+  garage would mean ≈15–17%.
+- Where exactly the house sits within the room left on the plot changes the
+  earthworks little: about 150 m³ dug and 20 m³ filled, give or take 25. What
+  the ground is made of (rock, clay, water) matters more, and is unknown until
+  a soil survey (inžinierskogeologický prieskum).
 
 ![Section through the long arm](./section.png)
 
