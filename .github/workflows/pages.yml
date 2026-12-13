@@ -1,10 +1,10 @@
-# Serves viewer/web/ on GitHub Pages; set Settings → Pages → Source to "GitHub Actions".
+# Serves the terrain page and the survey it reads on GitHub Pages; set Settings → Pages → Source to "GitHub Actions".
 name: pages
 
 on:
   push:
     branches: [main]
-    paths: [viewer/web/**]
+    paths: [terrain/**, data/terrain.txt]
   workflow_dispatch:
 
 permissions:
@@ -25,8 +25,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/configure-pages@v5
+      - run: mkdir -p _site/terrain _site/data && cp terrain/index.html _site/terrain/ && cp data/terrain.txt _site/data/
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: viewer/web
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@v4

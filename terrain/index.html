@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plot terrain</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #dfe6ea; font: 14px system-ui, sans-serif; }
+  #ui { position: absolute; top: 10px; left: 10px; background: #fffe; padding: 10px 12px; border-radius: 6px;
+        box-shadow: 0 1px 4px #0003; user-select: none; }
+  #ui label { display: block; margin: 3px 0; cursor: pointer; }
+  #ui .hint { color: #666; font-size: 12px; margin-top: 6px; max-width: 190px; }
+  #menu { display: none; }
+  @media (max-width: 600px) {
+    #menu { display: block; }
+    #ui:not(.open) #panel { display: none; }
+  }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; color: #555; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "d3-delaunay": "https://cdn.jsdelivr.net/npm/d3-delaunay@6.0.4/+esm"
+} }
+</script>
+</head>
+<body>
+<div id="loading">Loading…</div>
+<div id="ui">
+  <button id="menu">☰ Menu</button>
+  <div id="panel">
+    <label><input type="checkbox" id="fence" checked> Fence</label>
+    <label><input type="checkbox" id="trees" checked> Trees</label>
+    <label><input type="checkbox" id="mesh"> Triangles</label>
+    <div class="hint">Orbit: drag · Pan: right drag or two fingers · Zoom: wheel or pinch</div>
+  </div>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { Delaunay } from "d3-delaunay";
+
+// Survey point numbers, as on the drawing in data/terrain.pdf.
+// The ground's edge, as in the architect's model: the fence, then the road.
+const OUTLINE = [1, 10, 2, 27, 89, 90, 91, 104, 129, 143, 146, 140, 139, 137, 116, 49, 38, 37, 36, 3];
+const FENCES = [
+  [1, 8, 7, 6, 5, 4, 3],  // south
+  [3, 17, 18, 21, 36, 38],  // east
+  [1, 10, 2],  // west
+  [2, 27, 90, 91, 104, 143],  // along the neighbour's house
+  [143, 133, 135, 134, 136],  // road side
+];
+const TREES = [52, 61, 62, 63, 64, 65, 66, 67, 69, 108];
+
+const ZERO = 272.18;  // the architect's ±0.000, m above sea level
+const BASE = 258.27;  // underside of the ground block, as in the architect's model
+const GRASS = [0.388, 0.402, 0.265], SOIL = [0.409, 0.324, 0.278];  // the model's textures, averaged
+const FENCE_HEIGHT = 1.2, TREE_HEIGHT = 6;  // drawn as symbols; neither is surveyed
+
+// Plot frame from data/README.md: x east, y north, z above sea level. three.js is Y up.
+const at = (p, z = p.z) => new THREE.Vector3(p.x, z - ZERO, -p.y);
+const colour = rgb => new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace);
+
+const points = new Map();
+for (const line of (await (await fetch("../data/terrain.txt")).text()).split("\n")) {
+  const f = line.trim().split(/\s+/);
+  if (f.length < 4 || +f[3] === 0) continue;  // a height of 0.00 marks a position only
+  points.set(+f[0], { x: 489216.00 - +f[1], y: 1201780.00 - +f[2], z: +f[3] });
+}
+
+const outline = OUTLINE.map(n => points.get(n));
+const inside = (x, y) => {
+  let odd = false;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const a = outline[i], b = outline[j];
+    if ((a.y > y) !== (b.y > y) && x < a.x + (y - a.y) / (b.y - a.y) * (b.x - a.x)) odd = !odd;
+  }
+  return odd;
+};
+
+// Ground: flat triangles between the survey points, trimmed to the outline, as
+// SketchUp's sandbox builds them.
+const all = [...points.values()];
+const { triangles } = Delaunay.from(all, p => p.x, p => p.y);
+const kept = [];
+for (let i = 0; i < triangles.length; i += 3) {
+  const t = [triangles[i], triangles[i + 1], triangles[i + 2]];
+  if (inside(...["x", "y"].map(k => t.reduce((s, v) => s + all[v][k], 0) / 3))) kept.push(...t);
+}
+const ground = new THREE.BufferGeometry().setFromPoints(all.map(p => at(p)));
+ground.setIndex(kept);
+ground.computeVertexNormals();
+
+// The block's soil sides and underside.
+const sides = outline.flatMap((a, i) => {
+  const b = outline[(i + 1) % outline.length];
+  return [at(a), at(b), at(b, BASE), at(a), at(b, BASE), at(a, BASE)];
+});
+const underside = THREE.ShapeUtils.triangulateShape(outline.map(p => new THREE.Vector2(p.x, p.y)), [])
+  .flat().map(i => at(outline[i], BASE));
+const soil = new THREE.BufferGeometry().setFromPoints([...sides, ...underside]);
+soil.computeVertexNormals();
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0xdfe6ea);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8899aa, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(30, 50, 20);
+scene.add(sun);
+
+scene.add(new THREE.Mesh(ground, new THREE.MeshLambertMaterial({
+  color: colour(GRASS), side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+})));
+scene.add(new THREE.Mesh(soil, new THREE.MeshLambertMaterial({ color: colour(SOIL), side: THREE.DoubleSide })));
+const mesh = new THREE.LineSegments(new THREE.WireframeGeometry(ground), new THREE.LineBasicMaterial({ color: 0x2a3020 }));
+mesh.visible = false;
+scene.add(mesh);
+
+const fence = new THREE.Group();
+const fenceMaterial = new THREE.MeshBasicMaterial({
+  color: 0x555555, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false,
+});
+for (const run of FENCES) {
+  const ps = run.map(n => points.get(n));
+  const quads = ps.slice(1).flatMap((b, i) => {
+    const a = ps[i];
+    return [at(a), at(b), at(b, b.z + FENCE_HEIGHT), at(a), at(b, b.z + FENCE_HEIGHT), at(a, a.z + FENCE_HEIGHT)];
+  });
+  fence.add(new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(quads), fenceMaterial));
+}
+scene.add(fence);
+
+const trees = new THREE.Group();
+const trunk = new THREE.CylinderGeometry(0.15, 0.2, TREE_HEIGHT * 0.5);
+const crown = new THREE.SphereGeometry(TREE_HEIGHT * 0.3, 16, 12);
+const bark = new THREE.MeshLambertMaterial({ color: 0x5a4632 });
+const leaves = new THREE.MeshLambertMaterial({ color: 0x3f6b3a });
+for (const n of TREES) {
+  const base = at(points.get(n));
+  const t = new THREE.Mesh(trunk, bark);
+  t.position.copy(base).y += TREE_HEIGHT * 0.25;
+  const c = new THREE.Mesh(crown, leaves);
+  c.position.copy(base).y += TREE_HEIGHT * 0.7;
+  trees.add(t, c);
+}
+scene.add(trees);
+
+for (const [id, group] of [["fence", fence], ["trees", trees], ["mesh", mesh]]) {
+  document.getElementById(id).onchange = e => { group.visible = e.target.checked; };
+}
+const ui = document.getElementById("ui");
+document.getElementById("menu").onclick = () => ui.classList.toggle("open");
+
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 1000);
+const orbit = new OrbitControls(camera, renderer.domElement);
+orbit.enableDamping = true;
+ground.computeBoundingBox();
+const centre = ground.boundingBox.getCenter(new THREE.Vector3());
+orbit.target.copy(centre);
+camera.position.set(centre.x - 35, centre.y + 35, centre.z + 45);  // from the south-west, above
+orbit.update();
+
+addEventListener("resize", () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+document.getElementById("loading").remove();
+renderer.setAnimationLoop(() => { orbit.update(); renderer.render(scene, camera); });
+</script>
+</body>
+</html>
