@@ -13,44 +13,26 @@
   existing conventions; flag dead code instead of deleting it; remove only the
   orphans your change made.
 - **Goal-driven.** Turn a request into checkable criteria; plan multi-step work
-  with checkpoints; for a bug, write the failing test first.
+  with checkpoints; for a bug, reproduce it first.
 
 ## General
 
-- In a fresh clone, run `git config core.hooksPath .githooks` — otherwise the
-  pre-commit hook never runs.
-- Run Python through `uv run`; never activate a venv.
 - Avoid `git -C` and `gh --repo`.
-- Check the tests for usage examples.
 - Anything for the projektant or the builders is in Slovak.
-
-## Testing
-
-- Fewest tests that cover the important properties. No duplicates, no low-value
-  tests.
-- A test breaks when the behaviour changes, and only then.
-- **Pin every number to a hand-computed reference** — e.g. 45° roof → footprint
-  × √2.
-- Hard-coded inputs.
 
 ## Comments
 
 - Only where the code can't speak for itself. Explain *why*, in a line or two.
 - No history ("first did", "no longer") — git has it.
-- **A deliberate imprecision is not a bug.** Read the docstring before "fixing"
+- **A deliberate imprecision is not a bug.** Read the comment before "fixing"
   one.
 
 ## Commit Messages
 
 - One-line imperative subject that explains the *why*; a body only when needed.
 - Prefix with the project when the commit stays inside one:
-  `roof: Cap the clear ridge height at the collar tie`.
+  `terrain: Cut the ground at the fence line`.
 - Small, focused commits.
-
-## Code Review
-
-- See [`REVIEW.md`](./REVIEW.md). Priority: correctness → purity → clarity →
-  style → performance.
 
 ## Documentation
 
