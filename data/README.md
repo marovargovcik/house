@@ -5,7 +5,7 @@ The surveyor's measurement of parcel 1561/1. Read-only.
 - `terrain.txt` — the points, one per line: number, Y, X, height.
 - `terrain.dwg`, `terrain.pdf` — the drawing, the only record of what each point
   is (boundary corner, fence, tree, road).
-- `sketchup-26-11-20.md` — how the architect's first model sits on the survey.
+- `v2.md` — how the architect's model V2 sits on the survey.
 
 Y and X are S-JTSK. Heights are metres above sea level (Bpv). A point with height
 0.00 marks a position only, not the ground.
