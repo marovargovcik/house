@@ -1,0 +1,72 @@
+# Plan
+
+Where the house goes and what it holds, as decided so far. What we want in the
+house is in [`wishes.txt`](./wishes.txt). Coordinates are in the plot frame from
+[`README.md`](./README.md); heights are metres above sea level.
+
+![House B on the parcel](./plan.png)
+
+## Parcel
+
+- Parcel 1561/1 by the cadastral lines (orange in `terrain.pdf`), not by the
+  fence: about 1,367 m². Not yet checked against the title deed.
+- Corners: (24.63, 10.41), (35.47, 34.20), (7.57, 48.19), (19.71, 64.08),
+  (59.48, 46.50), (50.09, 25.74), (40.67, 4.90).
+- The north-east line runs through the tree row; the trees beyond it are the
+  neighbour's. The east line runs 1–2 m inside the east fence.
+- Read off the drawing by its grid crosses (Y 489200, 489175, 489150; X 1201725,
+  1201750, 1201775). The south-east corner has no line of its own: it is where
+  the south line, run on through point 1, meets the east line.
+
+## Rules
+
+- At least 2 m from every parcel line, the only zoning rule that binds.
+- The trees stay.
+- The terrace is not part of the house: a concrete base now, a wooden deck
+  later.
+- Windows east and south-east are best, other sides are fine. A preference,
+  not a rule.
+
+## House
+
+- An L, 7 m wide, long arm 17 m, short arm 12.5 m; footprint 158 m².
+- Corners: (40.7, 51.7), (56.4, 45.1), (53.7, 38.6), (44.5, 42.5),
+  (42.3, 37.5), (35.9, 40.2). The long arm runs along the north-east line, the
+  short arm runs south-south-west from its west end, the inside corner faces
+  south-east.
+- 2.5 m from the north-east line, 2.0 m from the east line, 5.5 m from the
+  west line, 2.9 m from the nearest tree (point 61).
+- Level 0 under the short arm only: garage, tech room and laundry, storage,
+  entrance and stairs. The living floor covers the whole L.
+- The ground under it falls from 273.9 (east end) to 272.1 (west).
+- Living floor 274.15, a step above the south-east garden. Level 0 floor
+  271.15, dug in about 1.2 m at its west wall, so the driveway climbs only
+  about 3 m from the road (≈268.1) over about 30 m, ≈12% after a 5 m flat
+  apron at the garage door. A higher garage would mean ≈15–17%.
+
+![Section through the long arm](./section.png)
+
+Of the three options in the section, the first, dug in, is the one chosen.
+
+## Area
+
+- Aim: about 180–190 m² usable on both levels; with the storage kept, about
+  200. Shrink later.
+- Living floor about 130 m²: the rooms in `wishes.txt`, kids' rooms about
+  10 m² each, and a hall about 1.8 m wide that is used — wardrobes, a table, a
+  play corner — rather than a plain corridor. The kids' rooms are mainly for
+  sleeping.
+- Level 0 about 70 m²: garage about 6 × 6.5 m inside with a workbench, tech
+  room and laundry 10–12, storage 16–20, entrance and stairs about 9.
+
+## From V2
+
+- Keep how the rooms are grouped: living at one end, bedrooms in their own
+  wing, kids' rooms between, and where the windows face.
+- V2 is larger: its living floor is about 225 m² plus about 80 m² of terrace,
+  with the living room about 69 m², the office about 18 and the bathroom about
+  10. Its lower level was never planned.
+
+## Next
+
+- Rooms on both levels, inside this L.
