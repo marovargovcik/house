@@ -24,36 +24,6 @@
 - Check the tests for usage examples.
 - Anything for the projektant or the builders is in Slovak.
 
-## Python — code structure
-
-- **`core/` is pure:** no IO, no print, no global state, no argument mutation.
-  Python won't enforce this.
-- **IO and rendering live in `interpreters/` and entry points.** An interpreter
-  splits building from writing: `render_html` returns the string, `write_html`
-  saves it.
-- **Validation is layered.** A spec's `__post_init__` raises on a bad field;
-  `core/validate.py` returns problems with a combination; the entry point stops
-  the run. Past that, trust inputs — no defensive clamps.
-- **Calculations are named functions**, never inside render or UI code. Drawing
-  coordinates are numbers too, so they live in `core/`.
-- **Measured inputs have no defaults**, not even 0.
-- Add a runtime dependency only when a module imports it.
-
-## Python — style
-
-- Frozen dataclasses (`slots=True`). Never mutate arguments.
-- Effectful collaborators are passed in, typed as a `typing.Protocol` — no
-  globals or singletons.
-- Records are dataclasses or `NamedTuple`; alternatives are an `Enum` or a union
-  of dataclasses with `match`. No positional tuples.
-- An expected failure goes in the return type; raise only at boundaries.
-- Type hints on every signature. `mypy` (strict) and `ruff` must pass clean.
-- When Pylance and mypy disagree, mypy wins: fix it with a real annotation, never
-  `# type: ignore`.
-- Imports at the top, absolute.
-- Comprehensions over mutation where readable. Obvious beats clever.
-- Watch for mixed abstraction levels and functions that are hard to name.
-
 ## Testing
 
 - Fewest tests that cover the important properties. No duplicates, no low-value
