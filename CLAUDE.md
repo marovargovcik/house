@@ -23,7 +23,6 @@
 - Avoid `git -C` and `gh --repo`.
 - Check the tests for usage examples.
 - Anything for the projektant or the builders is in Slovak.
-- Floor-plan work in `3d/`: read `3d/general-rules.md` first.
 
 ## Python — code structure
 
