@@ -1,0 +1,9 @@
+# Group mapping for "26-11-20 Vargovcik RD": SketchUp node names from the
+# COLLADA export, picked from `uv run groups`. See the README.
+house = ["group_2"]
+slab = ["group_177"]
+# The old lower level: garage and storage under the slab.
+hidden = ["group_296", "group_323", "group_474"]
+roof = ["group_55", "group_531"]
+ceiling = ["group_231", "group_62"]
+windows = ["okno_otvarave"]

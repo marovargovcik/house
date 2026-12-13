@@ -14,6 +14,7 @@ dependencies = [
 
 [project.scripts]
 build = "viewer.cli:main"
+groups = "viewer.cli:groups"
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
