@@ -8,15 +8,17 @@ house is in [`wishes.txt`](./wishes.txt). Coordinates are in the plot frame from
 
 ## Parcel
 
-- Parcel 1561/1 by the cadastral lines (orange in `terrain.pdf`), not by the
-  fence: about 1,367 m². Not yet checked against the title deed.
+- Parcels 1561/1 and 1561/4 by the cadastral lines (orange in `terrain.pdf`),
+  not by the fence: about 1,496 m². 1561/4 is the strip, about 2.5 m wide, along
+  the east side; the east fence stands on it.
 - Corners: (24.63, 10.41), (35.47, 34.20), (7.57, 48.19), (19.71, 64.08),
-  (59.48, 46.50), (50.09, 25.74), (40.67, 4.90).
+  (61.85, 45.45), (52.53, 24.36), (43.72, 3.85).
 - The north-east line runs through the tree row; the trees beyond it are the
-  neighbour's. The east line runs 1–2 m inside the east fence.
+  neighbour's.
 - Read off the drawing by its grid crosses (Y 489200, 489175, 489150; X 1201725,
-  1201750, 1201775). The south-east corner has no line of its own: it is where
-  the south line, run on through point 1, meets the east line.
+  1201750, 1201775). The two corners at the ends of the strip have no line of
+  their own: they are where the north-east and south lines, run on, meet the
+  strip's outer line. The south one lands 0.4 m from point 3, the fence corner.
 
 ## Rules
 
@@ -34,7 +36,7 @@ house is in [`wishes.txt`](./wishes.txt). Coordinates are in the plot frame from
   (42.3, 37.5), (35.9, 40.2). The long arm runs along the north-east line, the
   short arm runs south-south-west from its west end, the inside corner faces
   south-east.
-- 2.5 m from the north-east line, 2.0 m from the east line, 5.5 m from the
+- 2.5 m from the north-east line, 4.7 m from the east line, 5.5 m from the
   west line, 2.9 m from the nearest tree (point 61).
 - Level 0 under the short arm only: garage, tech room and laundry, storage,
   entrance and stairs. The living floor covers the whole L.
