@@ -1,10 +1,12 @@
-# Serves the terrain page and the survey it reads on GitHub Pages; set Settings → Pages → Source to "GitHub Actions".
+# Serves the catalogue on GitHub Pages: the pages in the repo, plus each `page-<name>`
+# release's index.html at /<name>/, for pages too big for the repo; set Settings → Pages → Source to "GitHub Actions".
 name: pages
 
 on:
   push:
     branches: [main]
-    paths: [terrain/**, data/terrain.txt]
+  release:
+    types: [published]
   workflow_dispatch:
 
 permissions:
@@ -25,7 +27,16 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: actions/configure-pages@v5
-      - run: mkdir -p _site/terrain _site/data && cp terrain/index.html _site/terrain/ && cp data/terrain.txt _site/data/
+      - run: |
+          mkdir -p _site/terrain _site/data
+          cp index.html _site/
+          cp terrain/index.html _site/terrain/
+          cp data/terrain.txt _site/data/
+          for tag in $(gh release list --json tagName -q '.[].tagName | select(startswith("page-"))'); do
+            gh release download "$tag" -p index.html -D "_site/${tag#page-}"
+          done
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _site

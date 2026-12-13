@@ -2,8 +2,12 @@
 
 Planning a self-build house on a sloped plot near Trenčín.
 
+Everything to look at is listed on
+[marovargovcik.github.io/house](https://marovargovcik.github.io/house/), from
+[`index.html`](./index.html).
+
 - [`terrain/`](./terrain/index.html) — the plot in 3D from the survey, to turn
-  around in a browser: [open it](https://marovargovcik.github.io/house/terrain/)
+  around in a browser
 - [`data/`](./data/README.md) — the survey and the plot's coordinates
 
 ## The terrain page
@@ -20,3 +24,8 @@ To open it from this folder, serve the repo, since the page reads
 ```bash
 python3 -m http.server   # then open http://localhost:8000/terrain/
 ```
+
+## Pages too big for the repo
+
+A page like the SketchUp model goes in a GitHub release named `page-<name>`,
+as its `index.html`, and is served at `/<name>/`. Add it to `index.html`.

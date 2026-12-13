@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>House</title>
+<style>
+  :root { --bg: #f4f2ee; --card: #fff; --text: #22251f; --muted: #6b6f66; --line: #dcd8cf; --accent: #4f6b3a; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1b1d19; --card: #252822; --text: #e8e6e0; --muted: #a3a69c; --line: #3a3d35; --accent: #9cbf80; }
+  }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 16px; }
+  h1 { margin: 0 0 4px; font-size: 28px; }
+  .lead { margin: 0 0 32px; color: var(--muted); }
+  a.entry { display: block; padding: 18px 20px; margin-bottom: 12px; background: var(--card); color: inherit;
+            text-decoration: none; border: 1px solid var(--line); border-radius: 10px; }
+  a.entry:hover { border-color: var(--accent); }
+  .entry h2 { margin: 0; font-size: 18px; color: var(--accent); }
+  .entry .date { color: var(--muted); font-size: 13px; }
+  .entry p { margin: 6px 0 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>House</h1>
+  <p class="lead">A self-build house on a sloped plot near Trenčín.</p>
+
+  <a class="entry" href="terrain/">
+    <h2>Terrain</h2>
+    <p>The plot in 3D from the survey, with the fence and the trees.</p>
+  </a>
+
+  <a class="entry" href="sketchup-26-11-20/">
+    <h2>SketchUp model</h2>
+    <div class="date">20 Nov 2026 · the architect's first model</div>
+    <p>The house on the plot, to cut open and walk through. A large page; give it a moment to load.</p>
+  </a>
+</main>
+</body>
+</html>
