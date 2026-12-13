@@ -8,8 +8,8 @@ house is in [`wishes.txt`](./wishes.txt). Coordinates are in the plot frame from
 
 ## Parcel
 
-- Parcels 1561/1 and 1561/4 by the cadastral lines (orange in `terrain.pdf`),
-  not by the fence: about 1,496 m². 1561/4 is the strip, about 2.5 m wide, along
+- Parcels 1561/1 and 1561/2 by the cadastral lines (orange in `terrain.pdf`),
+  not by the fence: about 1,496 m². 1561/2 is the strip, about 2.5 m wide, along
   the east side; the east fence stands on it.
 - Corners: (24.63, 10.41), (35.47, 34.20), (7.57, 48.19), (19.71, 64.08),
   (61.85, 45.45), (52.53, 24.36), (43.72, 3.85).
