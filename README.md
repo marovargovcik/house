@@ -4,7 +4,6 @@ Tools for planning a self-build house on a sloped plot near Trenčín.
 
 | Project | What it does |
 |---|---|
-| [`roof/`](./roof/README.md) | Roof cost and usable attic area for a range of pitches |
 | [`viewer/`](./viewer/README.md) | The SketchUp model as a web page to walk through |
 
 ## Setup
