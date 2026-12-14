@@ -12,6 +12,8 @@
   #ui .hint { color: #666; font-size: 12px; margin-top: 6px; max-width: 190px; }
   #menu { display: none; }
   .views { margin-top: 6px; display: flex; gap: 4px; }
+  #ui hr { border: 0; border-top: 1px solid #ddd; margin: 8px 0; }
+  .facts { font-size: 13px; margin-top: 6px; line-height: 1.4; }
   @media (max-width: 600px) {
     #menu { display: block; }
     #ui:not(.open) #panel { display: none; }
@@ -35,6 +37,12 @@
     <label><input type="checkbox" id="trees" checked> Trees</label>
     <label><input type="checkbox" id="fence" checked> Fence</label>
     <label><input type="checkbox" id="parcel" checked> Parcel line</label>
+    <hr>
+    <label><input type="radio" name="drive" value="straight" checked> Driveway straight</label>
+    <label><input type="radio" name="drive" value="curved"> Driveway curved</label>
+    <label><input type="radio" name="lower" value="0" checked> House as planned</label>
+    <label><input type="radio" name="lower" value="0.4"> House 0.4 m lower</label>
+    <div class="facts" id="facts"></div>
     <div class="views"><button data-view="garden">Garden</button> <button data-view="drive">Driveway</button> <button data-view="above">Above</button></div>
     <div class="hint">Orbit: drag · Pan: right drag or two fingers · Zoom: wheel or pinch</div>
   </div>
@@ -99,34 +107,75 @@ for (let i = 0; i < triangles.length; i += 3) {
 
 // Out of a rectangle in the house frame, how far.
 const away = (u, v, u0, u1, v0, v1) => Math.hypot(Math.max(u0 - u, 0, u - u1), Math.max(v0 - v, 0, v - v1));
-// Level 0 opens to a flat forecourt on the west; the driveway runs straight down to the road; banks at 1:2.
+const rawAt = (x, y) => raw[Math.round((y - Y0) / STEP) * NX + Math.round((x - X0) / STEP)];
+const toPlot = (u, v) => [O[0] + u * U[0] + v * V[0], O[1] + u * U[1] + v * V[1]];
+
+// Two driveways, from the forecourt's edge (u = −6) to the road: straight to point 135, or curving down
+// between the trees and the neighbour's line to reach the road near point 134, about 4 m longer.
+const sampled = pts => {
+  const curve = new THREE.CatmullRomCurve3(pts.map(([u, v]) => new THREE.Vector3(u, 0, v)));
+  const n = Math.ceil(curve.getLength() / 0.25);
+  return curve.getSpacedPoints(n).map(p => [p.x, p.z]);
+};
+const DRIVES = {
+  straight: { pts: sampled([[-6, 9.3], [GATE, 9.3]]), extra: [[GATE - 4, 9.3]] },
+  curved: { pts: sampled([[-6, 11], [-12, 13.2], [-18, 10], [-21.5, 4], [-26.1, 0.5]]), extra: [[-29, -0.5]] },
+};
+for (const d of Object.values(DRIVES)) {
+  d.s = [0];
+  for (let i = 1; i < d.pts.length; i++) d.s.push(d.s[i - 1] + Math.hypot(d.pts[i][0] - d.pts[i - 1][0], d.pts[i][1] - d.pts[i - 1][1]));
+  d.length = d.s.at(-1);
+  d.road = rawAt(...toPlot(...d.pts.at(-1)));
+  for (const q of d.extra) { d.pts.push(q); d.s.push(d.length + Math.hypot(q[0] - d.pts.at(-2)[0], q[1] - d.pts.at(-2)[1])); }
+}
+const nearest = (d, u, v) => {
+  let best = Infinity, s = 0;
+  for (let i = 0; i < d.pts.length; i++) {
+    const e = (d.pts[i][0] - u) ** 2 + (d.pts[i][1] - v) ** 2;
+    if (e < best) { best = e; s = d.s[i]; }
+  }
+  return [Math.sqrt(best), Math.min(s, d.length)];
+};
+
+// Level 0 opens to a flat forecourt on the west; the driveway falls evenly to the road; banks at 1:2.
 // Returns the new height and the ground's colour, blended so the edges don't follow the grid.
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.min(1, Math.max(0, t)));
 const PAVE = [0.62, 0.61, 0.58], DRIVE = [0.42, 0.42, 0.41];
+const options = { drive: "straight", lower: 0 };
 function shape(x, y, z) {
+  const f1 = F1 - options.lower, f0 = F0 - options.lower, d = DRIVES[options.drive];
   const [u, v] = toLocal(x, y);
-  if (u >= 0 && u <= W && v >= 0 && v <= B) return [Math.min(z, F0 - 0.05), PAVE];
-  if (u >= 0 && u <= A && v >= 0 && v <= W) return [Math.min(z, F1 - 0.05), PAVE];
-  let zz = z;
-  const grade = u >= -6 ? F0 : u <= GATE ? ROAD : F0 + (u + 6) / (GATE + 6) * (ROAD - F0);
-  const dd = away(u, v, GATE - 4, -6, 7.2, 11.4);
-  if (dd < 8) zz = Math.min(Math.max(zz, grade - 0.5 * dd), grade + 0.5 * dd);
+  if (u >= 0 && u <= W && v >= 0 && v <= B) return [Math.min(z, f0 - 0.05), PAVE];
+  if (u >= 0 && u <= A && v >= 0 && v <= W) return [Math.min(z, f1 - 0.05), PAVE];
+  let zz = z, dd = Infinity;
+  if (u < -4 && u > -34 && v > -6 && v < 20) {
+    const [dist, at] = nearest(d, u, v);
+    dd = Math.max(0, dist - 2.1);
+    const grade = f0 + at / d.length * (d.road - f0);
+    if (dd < 8) zz = Math.min(Math.max(zz, grade - 0.5 * dd), grade + 0.5 * dd);
+  }
   const da = away(u, v, -6, 0, -0.5, 13.5);
-  if (da < 8) zz = Math.min(Math.max(zz, F0 - 0.5 * da), F0 + 0.5 * da);
+  if (da < 8) zz = Math.min(Math.max(zz, f0 - 0.5 * da), f0 + 0.5 * da);
   let c = mix(GRASS, SOIL, Math.abs(zz - z) / 0.6);
   c = mix(c, DRIVE, 1 - dd / 0.3);
   c = mix(c, PAVE, 1 - da / 0.3);
   return [zz, c];
 }
-const pos = new Float32Array(NX * NY * 3), col = new Float32Array(NX * NY * 3), z = new Float32Array(NX * NY);
-for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
-  const k = j * NX + i, x = X0 + i * STEP, y = Y0 + j * STEP;
-  if (Number.isNaN(raw[k])) continue;
-  const [zz, rgb] = shape(x, y, raw[k]);
-  z[k] = zz;
-  pos.set([x, zz - ZERO, -y], k * 3);
-  const c = new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace);
-  col.set([c.r, c.g, c.b], k * 3);
+const pos = new Float32Array(NX * NY * 3), col = new Float32Array(NX * NY * 3);
+const ground = new THREE.BufferGeometry();
+ground.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+ground.setAttribute("color", new THREE.BufferAttribute(col, 3));
+function shapeGround() {
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const k = j * NX + i, x = X0 + i * STEP, y = Y0 + j * STEP;
+    if (Number.isNaN(raw[k])) continue;
+    const [zz, rgb] = shape(x, y, raw[k]);
+    pos.set([x, zz - ZERO, -y], k * 3);
+    const c = new THREE.Color().setRGB(...rgb, THREE.SRGBColorSpace);
+    col.set([c.r, c.g, c.b], k * 3);
+  }
+  ground.attributes.position.needsUpdate = ground.attributes.color.needsUpdate = true;
+  ground.computeVertexNormals();
 }
 const index = [];
 for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
@@ -135,11 +184,8 @@ for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
   if (!inside(X0 + (i + 0.5) * STEP, Y0 + (j + 0.5) * STEP)) continue;
   index.push(a, c, b, b, c, d);
 }
-const ground = new THREE.BufferGeometry();
-ground.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-ground.setAttribute("color", new THREE.BufferAttribute(col, 3));
 ground.setIndex(index);
-ground.computeVertexNormals();
+shapeGround();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(devicePixelRatio);
@@ -295,7 +341,9 @@ for (const [k, list] of Object.entries(parts)) {
   (k === "roof" ? roof : house).add(mesh);
 }
 house.add(roof);
-scene.add(house);
+const lift = new THREE.Group();  // moves the whole house down when it is set lower
+lift.add(house);
+scene.add(lift);
 
 const fence = new THREE.Group();
 const fenceMaterial = new THREE.MeshBasicMaterial({ color: 0x555555, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
@@ -326,8 +374,8 @@ for (let i = 0; i < PARCEL.length; i++) {
   const n = Math.ceil(Math.hypot(bx - ax, by - ay) / 0.4);
   for (let k = 0; k < n; k++) {
     const x = ax + (bx - ax) * k / n, y = ay + (by - ay) * k / n;
-    const ii = Math.round((x - X0) / STEP), j = Math.round((y - Y0) / STEP), h = z[j * NX + ii];
-    if (h) parcelPts.push(new THREE.Vector3(x, h - ZERO + 0.08, -y));
+    const h = rawAt(x, y);
+    if (!Number.isNaN(h)) parcelPts.push(new THREE.Vector3(x, h - ZERO + 0.08, -y));
   }
 }
 const parcel = new THREE.Line(new THREE.BufferGeometry().setFromPoints([...parcelPts, parcelPts[0]]), new THREE.LineBasicMaterial({ color: 0xd04020 }));
@@ -336,6 +384,20 @@ scene.add(parcel);
 for (const [id, group] of [["roof", roof], ["trees", trees], ["fence", fence], ["parcel", parcel]]) {
   document.getElementById(id).onchange = e => { group.visible = e.target.checked; };
 }
+const facts = () => {
+  const d = DRIVES[options.drive], f0 = F0 - options.lower;
+  document.getElementById("facts").innerHTML =
+    `Driveway ${d.length.toFixed(0)} m, slope ${((f0 - d.road) / d.length * 100).toFixed(0)}%<br>` +
+    `Living floor ${(F1 - options.lower).toFixed(2)}, level 0 ${f0.toFixed(2)}`;
+};
+for (const r of document.querySelectorAll("input[type=radio]")) r.onchange = () => {
+  options.drive = document.querySelector("input[name=drive]:checked").value;
+  options.lower = +document.querySelector("input[name=lower]:checked").value;
+  lift.position.y = -options.lower;
+  shapeGround();
+  facts();
+};
+facts();
 const ui = document.getElementById("ui");
 document.getElementById("menu").onclick = () => ui.classList.toggle("open");
 
@@ -349,7 +411,14 @@ const VIEWS = {
   drive: [local(-21, F0 + 6, 3), local(2, F0 + 2.5, 8)],
   above: [local(8, F1 + 55, 8.1), local(8, F1, 8)],
 };
-const view = name => { const [eye, target] = VIEWS[name]; camera.position.copy(eye); orbit.target.copy(target); orbit.update(); };
+const view = name => {
+  const [eye, target] = VIEWS[name];
+  camera.position.copy(eye);
+  orbit.target.copy(target);
+  orbit.enableDamping = false;  // or the jump carries the last view's momentum
+  orbit.update();
+  orbit.enableDamping = true;
+};
 for (const b of document.querySelectorAll("[data-view]")) b.onclick = () => view(b.dataset.view);
 view("garden");
 
