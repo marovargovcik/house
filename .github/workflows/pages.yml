@@ -28,9 +28,10 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/configure-pages@v5
       - run: |
-          mkdir -p _site/terrain _site/data
+          mkdir -p _site/terrain _site/b _site/data
           cp index.html _site/
           cp terrain/index.html _site/terrain/
+          cp b/index.html _site/b/
           cp data/terrain.txt _site/data/
           for tag in $(gh release list --json tagName -q '.[].tagName | select(startswith("page-"))'); do
             gh release download "$tag" -p index.html -D "_site/${tag#page-}"
