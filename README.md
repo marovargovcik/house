@@ -8,6 +8,7 @@ Everything to look at is listed on
 
 - [`terrain/`](./terrain/index.html) — the plot in 3D from the survey, to turn
   around in a browser
+- [`b/`](./b/index.html) — our house, B, on the plot in 3D
 - [`data/`](./data/README.md) — the survey and the plot's coordinates
 
 ## The terrain page
