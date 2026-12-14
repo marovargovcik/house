@@ -149,6 +149,8 @@ const options = { drive: "curved", lower: 0.4 };
 // road side to 1.8 m above level 0, on the other sides to just under the living floor.
 // The cuts reach into the retaining walls (0.3 m thick), so the ground's grid stays hidden behind them.
 const COURT = [-6, 0, 5.9, 12.8], WALK = [-1.7, 0, 0.5, 6.1];
+// A round bay where the driveway meets the court, to turn and reverse into the garage, as in V1.
+const BAY = [-8, 9.4], BAY_R = 4.5;
 const within = (u, v, [u0, u1, v0, v1]) => u >= u0 && u <= u1 && v >= v0 && v <= v1;
 function shape(x, y, z) {
   const f1 = F1 - options.lower, f0 = F0 - options.lower, d = DRIVES[options.drive];
@@ -164,10 +166,12 @@ function shape(x, y, z) {
     const grade = f0 + at / d.length * (d.road - f0);
     if (dd < 8) zz = Math.min(Math.max(zz, grade - 0.5 * dd), grade + 0.5 * dd);
   }
+  const db = Math.max(0, Math.hypot(u - BAY[0], v - BAY[1]) - BAY_R);
+  if (db < 8) zz = Math.min(Math.max(zz, f0 - 0.5 * db), f0 + 0.5 * db);
   const cut = within(u, v, COURT) || within(u, v, WALK);
   if (cut) zz = f0;
   let c = mix(GRASS, SOIL, (z - zz) / 0.6);  // cut slopes show soil; built-up ground is grassed
-  c = mix(c, DRIVE, 1 - dd / 0.3);
+  c = mix(c, DRIVE, 1 - Math.min(dd, db) / 0.3);
   if (cut) c = PAVE;
   return [zz, c];
 }
@@ -279,6 +283,9 @@ const M = {
   wood: new THREE.MeshLambertMaterial({ color: lin(0.48, 0.40, 0.32) }),
   sill: new THREE.MeshLambertMaterial({ color: lin(0.44, 0.44, 0.44) }),
   floor: new THREE.MeshLambertMaterial({ color: lin(0.6, 0.54, 0.42) }),
+  concrete: new THREE.MeshLambertMaterial({ color: lin(0.5, 0.5, 0.48) }),
+  planting: new THREE.MeshLambertMaterial({ color: lin(0.1, 0.12, 0.06) }),
+  grass: new THREE.MeshLambertMaterial({ color: lin(0.25, 0.32, 0.12) }),
   glass: new THREE.MeshPhysicalMaterial({ color: 0x9fb8c4, transparent: true, opacity: 0.35, roughness: 0.05, depthWrite: false }),
 };
 const parts = Object.fromEntries(Object.keys(M).map(k => [k, []]));
@@ -361,19 +368,34 @@ slab("floor", F1 - 0.3, F1, L);
 slab("wall", EAVE - 0.05, EAVE, L);
 slab("floor", F0 - 0.05, F0, [[WALL, WALL], [W - WALL, WALL], [W - WALL, B - WALL], [WALL, B - WALL]]);
 
-// Gable ends: the long arm's at both ends, the short arm's at the south.
+// Gable ends: the long arm's at the east, the short arm's at the north and south. None faces the road.
 const gable = [[0, EAVE], [W, EAVE], [W / 2, EAVE + PITCH * W / 2]];
-extrude("wall", gable, WALL, (x, y, zz) => [zz, y, x]);
 extrude("wall", gable, WALL, (x, y, zz) => [A - zz, y, x]);
 extrude("wall", gable, WALL, (x, y, zz) => [x, y, B - zz]);
+extrude("wall", gable, WALL, (x, y, zz) => [x, y, zz]);
 
-// Roofs: two gables meeting over the corner, 35°, eaves 0.4 m out, gables 0.3 m out.
+// Roofs: the short arm's runs the whole length; the long arm's dies into it over the corner.
+// Eaves 0.4 m out, gables 0.3 m out.
 const E = 0.4, G = 0.3, T = 0.25;
 const profile = [[-E, EAVE + T - PITCH * E], [W / 2, EAVE + T + PITCH * W / 2], [W + E, EAVE + T - PITCH * E],
                  [W + E, EAVE - PITCH * E], [W / 2, EAVE + PITCH * W / 2], [-E, EAVE - PITCH * E]];
 const roofStart = parts.roof.length;
-extrude("roof", profile, A + 2 * G, (x, y, zz) => [zz - G, y, x]);
-extrude("roof", profile, B + G - W / 2, (x, y, zz) => [x, y, W / 2 + zz]);
+extrude("roof", profile, A + G - W / 2, (x, y, zz) => [W / 2 + zz, y, x]);
+extrude("roof", profile, B + 2 * G, (x, y, zz) => [x, y, zz - G]);
+
+// As in V1: a planted slab out over the garage court and the walk to the front door, at the living
+// floor's level, so from the road the house reads as one storey behind a planted edge.
+const PLANTER = { u0: -3.2, v0: 0.3, v1: 13.0 };
+box("concrete", PLANTER.u0, 0, F1 - 0.35, F1 - 0.05, PLANTER.v0, PLANTER.v1);
+box("concrete", PLANTER.u0, PLANTER.u0 + 0.2, F1 - 0.05, F1 + 0.45, PLANTER.v0, PLANTER.v1);
+box("concrete", PLANTER.u0, 0, F1 - 0.05, F1 + 0.45, PLANTER.v0, PLANTER.v0 + 0.2);
+box("concrete", PLANTER.u0, 0, F1 - 0.05, F1 + 0.45, PLANTER.v1 - 0.2, PLANTER.v1);
+box("planting", PLANTER.u0 + 0.2, 0, F1 - 0.05, F1 + 0.35, PLANTER.v0 + 0.2, PLANTER.v1 - 0.2);
+for (let v = PLANTER.v0 + 0.5; v < PLANTER.v1 - 0.3; v += 0.55) for (let u = PLANTER.u0 + 0.5; u < -0.3; u += 0.6) {
+  const h = 0.5 + 0.35 * Math.abs(Math.sin(u * 7.1 + v * 3.3)), g = new THREE.ConeGeometry(0.28, h, 6);
+  g.translate(u + 0.15 * Math.sin(v * 5), F1 + 0.35 + h / 2, v + 0.15 * Math.cos(u * 4));
+  parts.grass.push(g);
+}
 
 const house = new THREE.Group();
 house.matrixAutoUpdate = false;
@@ -409,14 +431,18 @@ for (const run of FENCES) {
 scene.add(fence);
 
 const trees = new THREE.Group();
-const trunk = new THREE.CylinderGeometry(0.15, 0.2, 3), crown = new THREE.SphereGeometry(1.8, 16, 12);
-const bark = new THREE.MeshLambertMaterial({ color: 0x5a4632 }), leaves = new THREE.MeshLambertMaterial({ color: 0x3f6b3a });
+// Pines, as V1 draws them; their heights are only symbols.
+const trunk = new THREE.CylinderGeometry(0.15, 0.25, 2.5);
+const tiers = [[1.9, 4.0, 3.2], [1.5, 3.6, 5.2], [1.0, 3.0, 7.0], [0.55, 2.2, 8.6]];  // radius, height, centre above the ground
+const bark = new THREE.MeshLambertMaterial({ color: 0x5a4632 }), needles = new THREE.MeshLambertMaterial({ color: 0x2f4f2a });
 for (const n of TREES) {
-  const base = at(points.get(n));
-  const t = new THREE.Mesh(trunk, bark); t.position.copy(base).y += 1.5;
-  const c = new THREE.Mesh(crown, leaves); c.position.copy(base).y += 4.2;
-  t.castShadow = c.castShadow = true;
-  trees.add(t, c);
+  const base = at(points.get(n)), k = 0.85 + 0.3 * Math.abs(Math.sin(n * 1.7));
+  const t = new THREE.Mesh(trunk, bark); t.position.copy(base).y += 1.25 * k; t.scale.setScalar(k);
+  t.castShadow = true; trees.add(t);
+  for (const [r, h, y] of tiers) {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(r * k, h * k, 10), needles);
+    c.position.copy(base).y += y * k; c.castShadow = true; trees.add(c);
+  }
 }
 scene.add(trees);
 
