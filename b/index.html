@@ -38,10 +38,10 @@
     <label><input type="checkbox" id="fence" checked> Fence</label>
     <label><input type="checkbox" id="parcel" checked> Parcel line</label>
     <hr>
-    <label><input type="radio" name="drive" value="straight" checked> Driveway straight</label>
-    <label><input type="radio" name="drive" value="curved"> Driveway curved</label>
-    <label><input type="radio" name="lower" value="0" checked> House as planned</label>
-    <label><input type="radio" name="lower" value="0.4"> House 0.4 m lower</label>
+    <label><input type="radio" name="drive" value="straight"> Driveway straight</label>
+    <label><input type="radio" name="drive" value="curved" checked> Driveway curved</label>
+    <label><input type="radio" name="lower" value="0"> House as planned</label>
+    <label><input type="radio" name="lower" value="0.4" checked> House 0.4 m lower</label>
     <div class="facts" id="facts"></div>
     <div class="views"><button data-view="garden">Garden</button> <button data-view="drive">Driveway</button> <button data-view="above">Above</button></div>
     <div class="hint">Orbit: drag · Pan: right drag or two fingers · Zoom: wheel or pinch</div>
@@ -64,9 +64,11 @@ const GRASS = [0.388, 0.402, 0.265], SOIL = [0.409, 0.324, 0.278];
 // The house's own frame: u along the long arm from the outer corner, v along the short arm.
 const O = [41.578, 51.289], U = [0.92186, -0.38753], V = [-0.38753, -0.92186];
 const A = 17.5, B = 15.5, W = 7;  // long arm, short arm, width (outside)
-const F1 = 274.5, F0 = 271.5, EAVE = F1 + 3.0, WALL = 0.5;
-const PITCH = Math.tan(35 * Math.PI / 180);
+// Low eaves and a 25° roof, so the house doesn't tower over the road on its slope.
+const F1 = 274.5, F0 = 271.5, EAVE = F1 + 2.7, WALL = 0.5;
+const PITCH = Math.tan(25 * Math.PI / 180);
 const ROAD = 268.11, GATE = -28.9;  // the driveway meets the road at point 135, this far along −u
+const FRAME = new THREE.Matrix4().set(U[0], 0, V[0], O[0], 0, 1, 0, -ZERO, -U[1], 0, -V[1], -O[1], 0, 0, 0, 1);
 const toLocal = (x, y) => { const dx = x - O[0], dy = y - O[1]; return [dx * U[0] + dy * U[1], dx * V[0] + dy * V[1]]; };
 
 const points = new Map();
@@ -141,24 +143,32 @@ const nearest = (d, u, v) => {
 // Returns the new height and the ground's colour, blended so the edges don't follow the grid.
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * Math.min(1, Math.max(0, t)));
 const PAVE = [0.62, 0.61, 0.58], DRIVE = [0.42, 0.42, 0.41];
-const options = { drive: "straight", lower: 0 };
+const options = { drive: "curved", lower: 0.4 };
+// Level 0 shows only where it must: a court in front of the garage and a walk along the wall to the front
+// door, both cut down behind retaining walls. Elsewhere the ground is built up against the wall: on the
+// road side to 1.8 m above level 0, on the other sides to just under the living floor.
+// The cuts reach into the retaining walls (0.3 m thick), so the ground's grid stays hidden behind them.
+const COURT = [-6, 0, 5.9, 12.8], WALK = [-1.7, 0, 0.5, 6.1];
+const within = (u, v, [u0, u1, v0, v1]) => u >= u0 && u <= u1 && v >= v0 && v <= v1;
 function shape(x, y, z) {
   const f1 = F1 - options.lower, f0 = F0 - options.lower, d = DRIVES[options.drive];
   const [u, v] = toLocal(x, y);
   if (u >= 0 && u <= W && v >= 0 && v <= B) return [Math.min(z, f0 - 0.05), PAVE];
   if (u >= 0 && u <= A && v >= 0 && v <= W) return [Math.min(z, f1 - 0.05), PAVE];
   let zz = z, dd = Infinity;
+  if (u < 0) { if (u > -8 && v > -1 && v < B + 1) zz = Math.max(zz, f0 + 1.8 - 0.4 * Math.max(0, -u - 1)); }
+  else zz = Math.max(zz, f1 - 0.15 - Math.min(away(u, v, 0, W, 0, B), away(u, v, 0, A, 0, W)) / 3);
   if (u < -4 && u > -34 && v > -6 && v < 20) {
     const [dist, at] = nearest(d, u, v);
     dd = Math.max(0, dist - 2.1);
     const grade = f0 + at / d.length * (d.road - f0);
     if (dd < 8) zz = Math.min(Math.max(zz, grade - 0.5 * dd), grade + 0.5 * dd);
   }
-  const da = away(u, v, -6, 0, -0.5, 13.5);
-  if (da < 8) zz = Math.min(Math.max(zz, f0 - 0.5 * da), f0 + 0.5 * da);
-  let c = mix(GRASS, SOIL, Math.abs(zz - z) / 0.6);
+  const cut = within(u, v, COURT) || within(u, v, WALK);
+  if (cut) zz = f0;
+  let c = mix(GRASS, SOIL, (z - zz) / 0.6);  // cut slopes show soil; built-up ground is grassed
   c = mix(c, DRIVE, 1 - dd / 0.3);
-  c = mix(c, PAVE, 1 - da / 0.3);
+  if (cut) c = PAVE;
   return [zz, c];
 }
 const pos = new Float32Array(NX * NY * 3), col = new Float32Array(NX * NY * 3);
@@ -185,7 +195,43 @@ for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
   index.push(a, c, b, b, c, d);
 }
 ground.setIndex(index);
+
+// The retaining walls round the court and the walk, as high as the ground behind them.
+const retaining = new THREE.Group();
+retaining.matrixAutoUpdate = false;
+retaining.matrix.copy(FRAME);
+const concrete = new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(0.45, 0.45, 0.43) });
+const groundAt = (u, v) => { const [x, y] = toPlot(u, v); return shape(x, y, rawAt(x, y))[0]; };
+function buildRetaining() {
+  retaining.clear();
+  const f0 = F0 - options.lower, geos = [];
+  // [along, from, to, at, side]: a wall along u at a fixed v, or along v at a fixed u; side is where its back is
+  for (const [along, from, to, at, side] of [["u", -6, -1.5, 6.1, -1], ["u", -6, 0, 12.6, 1], ["v", 0.45, 6.1, -1.5, -1], ["u", -1.75, 0, 0.7, -1]]) {
+    // A straight sloping top, just clear of the ground behind the wall all along.
+    const back = at + side * 0.6, n = Math.ceil((to - from) / 0.25);
+    const ts = [...Array(n + 1).keys()].map(i => from + (to - from) * i / n);
+    const hs = ts.map(t => (along === "u" ? groundAt(t, back) : groundAt(back, t)) + 0.2);
+    const line = t => hs[0] + (hs[n] - hs[0]) * (t - from) / (to - from);
+    const lift = Math.max(0, ...ts.map((t, i) => hs[i] - line(t)));
+    const top0 = Math.max(f0 + 0.2, hs[0] + lift), top1 = Math.max(f0 + 0.2, hs[n] + lift);
+    const n0 = Math.min(at, at + side * 0.3);
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape([[from, f0 - 0.3], [to, f0 - 0.3], [to, top1], [from, top0]].map(p => new THREE.Vector2(...p))),
+      { depth: 0.3, bevelEnabled: false });
+    const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const [t, h, d] = [p.getX(i), p.getY(i), p.getZ(i)];
+      if (along === "u") p.setXYZ(i, t, h, n0 + d); else p.setXYZ(i, n0 + d, h, t);
+    }
+    g.computeVertexNormals();
+    geos.push(g);
+  }
+  const mesh = new THREE.Mesh(mergeGeometries(geos), concrete);
+  mesh.material.side = THREE.DoubleSide;
+  mesh.castShadow = mesh.receiveShadow = true;
+  retaining.add(mesh);
+}
 shapeGround();
+buildRetaining();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(devicePixelRatio);
@@ -226,7 +272,8 @@ scene.add(groundMesh);
 const lin = (r, g, b) => new THREE.Color().setRGB(r, g, b);
 const M = {
   wall: new THREE.MeshLambertMaterial({ color: lin(0.96, 0.96, 0.96), side: THREE.DoubleSide }),
-  plinth: new THREE.MeshLambertMaterial({ color: lin(0.16, 0.16, 0.16), side: THREE.DoubleSide }),
+  base: new THREE.MeshLambertMaterial({ color: lin(0.07, 0.06, 0.05), side: THREE.DoubleSide }),  // dark timber below the living floor
+  batten: new THREE.MeshLambertMaterial({ color: lin(0.11, 0.09, 0.07) }),
   roof: new THREE.MeshLambertMaterial({ color: lin(0.54, 0.54, 0.54), side: THREE.DoubleSide }),
   frame: new THREE.MeshLambertMaterial({ color: lin(0.79, 0.69, 0.48) }),
   wood: new THREE.MeshLambertMaterial({ color: lin(0.48, 0.40, 0.32) }),
@@ -253,14 +300,14 @@ const extrude = (mat, pts, depth, f) => {
 const win = (t0, t1, floor, sill, head, kind = "window") => [t0, t1, floor + sill, floor + head, kind];
 const WALLS = [
   { along: "u", from: 0, to: W, at: 0, inward: 1, openings: [win(1.5, 3.8, F1, 0.9, 2.4), win(5.5, 6.3, F1, 0.6, 2.4)] },
-  { along: "u", from: W, to: A, at: 0, inward: 1, plinth: true, openings: [win(10.5, 13, F1, 0.95, 2.2)] },
-  { along: "v", from: 0, to: W, at: A, inward: -1, plinth: true, openings: [win(1.2, 5.8, F1, 0, 2.4)] },
-  { along: "u", from: W - WALL, to: A, at: W, inward: -1, plinth: true, openings: [win(9.0, 16.3, F1, 0, 2.4, "door")] },
+  { along: "u", from: W, to: A, at: 0, inward: 1, openings: [win(10.5, 13, F1, 0.95, 2.2)] },
+  { along: "v", from: 0, to: W, at: A, inward: -1, openings: [win(1.2, 5.8, F1, 0, 2.4)] },
+  { along: "u", from: W - WALL, to: A, at: W, inward: -1, openings: [win(9.0, 16.3, F1, 0, 2.4, "door")] },
   { along: "v", from: W, to: B, at: W, inward: -1, openings: [win(7.2, 11.4, F1, 0.5, 2.4)] },
   { along: "u", from: 0, to: W, at: B, inward: -1, openings: [win(1.2, 3.6, F1, 0, 2.4), win(5.0, 6.1, F1, 1.4, 2.2)] },
   { along: "v", from: 0, to: B, at: 0, inward: 1, openings: [
     win(1.0, 2.1, F1, 0, 2.4), win(3.4, 4.6, F1, 1.4, 2.2), win(7.2, 8.5, F1, 0, 2.4), win(9.7, 11.0, F1, 0, 2.4), win(12.3, 14.2, F1, 0, 2.4),
-    win(1.2, 2.2, F0, 0, 2.3, "front"), win(4.0, 5.2, F0, 1.2, 2.0), win(6.6, 12.1, F0, 0, 2.3, "garage"), win(13.6, 14.5, F0, 1.4, 2.0)] },
+    win(1.2, 2.2, F0, 0, 2.3, "front"), win(4.0, 5.2, F0, 1.2, 2.0), win(6.6, 12.1, F0, 0, 2.3, "garage"), win(13.6, 14.5, F0, 1.95, 2.35)] },
 ];
 // A box in wall coordinates: t along the wall, d from the outer face inwards, h up.
 const wallBox = (w, mat, t0, t1, h0, h1, d0, d1) => {
@@ -277,7 +324,12 @@ for (const w of WALLS) {
     let h = BOTTOM;
     for (const [h0, h1] of [...holes, [EAVE, EAVE]]) {
       if (h0 > h) {
-        if (w.plinth && h < F1) { wallBox(w, "plinth", t0, t1, h, Math.min(h0, F1), 0, WALL); if (h0 > F1) wallBox(w, "wall", t0, t1, F1, h0, 0, WALL); }
+        if (h < F1) {
+          const top = Math.min(h0, F1);
+          wallBox(w, "base", t0, t1, h, top, 0, WALL);
+          for (let t = Math.ceil(t0 / 0.2) * 0.2 + 0.1; t < t1 - 0.03; t += 0.2) wallBox(w, "batten", t - 0.02, t + 0.02, h, top, -0.02, 0);
+          if (h0 > F1) wallBox(w, "wall", t0, t1, F1, h0, 0, WALL);
+        }
         else wallBox(w, "wall", t0, t1, h, h0, 0, WALL);
       }
       h = Math.max(h, h1);
@@ -306,7 +358,7 @@ for (const w of WALLS) {
 const L = [[WALL, WALL], [A - WALL, WALL], [A - WALL, W - WALL], [W - WALL, W - WALL], [W - WALL, B - WALL], [WALL, B - WALL]];
 const slab = (mat, h0, h1, pts) => extrude(mat, pts.map(([u, v]) => [u, v]), h1 - h0, (x, y, zz) => [x, h0 + zz, y]);
 slab("floor", F1 - 0.3, F1, L);
-slab("wall", EAVE - 0.3, EAVE - 0.25, L);
+slab("wall", EAVE - 0.05, EAVE, L);
 slab("floor", F0 - 0.05, F0, [[WALL, WALL], [W - WALL, WALL], [W - WALL, B - WALL], [WALL, B - WALL]]);
 
 // Gable ends: the long arm's at both ends, the short arm's at the south.
@@ -325,7 +377,7 @@ extrude("roof", profile, B + G - W / 2, (x, y, zz) => [x, y, W / 2 + zz]);
 
 const house = new THREE.Group();
 house.matrixAutoUpdate = false;
-house.matrix.set(U[0], 0, V[0], O[0], 0, 1, 0, -ZERO, -U[1], 0, -V[1], -O[1], 0, 0, 0, 1);
+house.matrix.copy(FRAME);
 const roof = new THREE.Group();
 for (const [k, list] of Object.entries(parts)) {
   if (!list.length) continue;
@@ -343,7 +395,8 @@ for (const [k, list] of Object.entries(parts)) {
 house.add(roof);
 const lift = new THREE.Group();  // moves the whole house down when it is set lower
 lift.add(house);
-scene.add(lift);
+lift.position.y = -options.lower;
+scene.add(lift, retaining);
 
 const fence = new THREE.Group();
 const fenceMaterial = new THREE.MeshBasicMaterial({ color: 0x555555, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
@@ -395,6 +448,7 @@ for (const r of document.querySelectorAll("input[type=radio]")) r.onchange = () 
   options.lower = +document.querySelector("input[name=lower]:checked").value;
   lift.position.y = -options.lower;
   shapeGround();
+  buildRetaining();
   facts();
 };
 facts();
