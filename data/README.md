@@ -5,7 +5,7 @@ The surveyor's measurement of parcel 1561/1, read-only, and what we plan on it.
 - `terrain.txt` — the points, one per line: number, Y, X, height.
 - `terrain.dwg`, `terrain.pdf` — the drawing, the only record of what each point
   is (boundary corner, fence, tree, road).
-- `v2.md` — how the architect's model V2 sits on the survey.
+- `v1.md`, `v2.md` — how the architect's models sit on the survey.
 - `wishes.txt` — the rooms we want.
 - `plan.md` — the parcel, where the house goes and what it holds, as decided so
   far.
